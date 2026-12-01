@@ -136,7 +136,7 @@ void AudioStreamPlaybackMIDISF2::_apply_midi_message(tml_message *p_msg) {
 }
 
 void AudioStreamPlaybackMIDISF2::_process_midi_events(double p_up_to_msec) {
-	while (current_msg && current_msg->time <= (unsigned int)p_up_to_msec) {
+	while (current_msg && (double)current_msg->time <= p_up_to_msec) {
 		_apply_midi_message(current_msg);
 		current_msg = current_msg->next;
 	}
@@ -202,12 +202,13 @@ void AudioStreamPlaybackMIDISF2::seek(double p_time) {
 
 	tsf_reset(tsf_instance);
 
-	double target_msec = p_time * 1000.0;
+	double clamped_time = MAX(p_time, 0.0);
+	double target_msec = clamped_time * 1000.0;
 
 	suppress_signals = true;
 
 	tml_message *msg = first_msg;
-	while (msg && msg->time <= (unsigned int)target_msec) {
+	while (msg && (double)msg->time < target_msec) {
 		switch (msg->type) {
 			case TML_PROGRAM_CHANGE:
 			case TML_CONTROL_CHANGE:
@@ -227,7 +228,7 @@ void AudioStreamPlaybackMIDISF2::seek(double p_time) {
 	playback_msec = target_msec;
 
 	float sample_rate = AudioServer::get_singleton()->get_mix_rate();
-	frames_mixed = (uint32_t)(sample_rate * p_time);
+	frames_mixed = (uint32_t)(sample_rate * clamped_time);
 }
 
 #ifdef _GDEXTENSION
